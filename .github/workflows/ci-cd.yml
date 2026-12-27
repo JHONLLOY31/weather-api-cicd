@@ -1,0 +1,82 @@
+name: Weather API CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/*"
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/weather-api
+
+jobs:
+  ci:
+    name: Continuous Integration (Build & Test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build API
+        run: npm run build
+
+      - name: Run unit and integration tests
+        run: npm test
+
+      - name: Build Docker artifact
+        run: docker build -t weather-api:${{ github.sha }} .
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-api-dist
+          path: dist/
+
+  cd:
+    name: Continuous Deployment (Release & Verify)
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        run: |
+          docker build -t ${{ env.IMAGE_NAME }}:latest -t ${{ env.IMAGE_NAME }}:${{ github.sha }} .
+          docker push ${{ env.IMAGE_NAME }}:latest
+          docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      - name: Trigger deployment on Render
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+
+      - name: Verify live deployment health check
+        if: ${{ vars.APP_HEALTH_URL != '' }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "${{ vars.APP_HEALTH_URL }}"; then
+              echo "Health check passed!"
+              exit 0
+            fi
+            echo "Waiting for service to become healthy ($i/12)..."
+            sleep 10
+          done
+          echo "Health check failed after deployment."
+          exit 1
