@@ -7,9 +7,6 @@ on:
       - "feature/*"
   workflow_dispatch:
 
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/weather-api
-
 jobs:
   ci:
     name: Continuous Integration (Build & Test)
@@ -41,7 +38,7 @@ jobs:
   cd:
     name: Continuous Deployment (Release & Verify)
     needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,6 +46,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set lowercase image name
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${OWNER}/weather-api" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -59,19 +62,30 @@ jobs:
 
       - name: Build and push Docker image
         run: |
-          docker build -t ${{ env.IMAGE_NAME }}:latest -t ${{ env.IMAGE_NAME }}:${{ github.sha }} .
-          docker push ${{ env.IMAGE_NAME }}:latest
-          docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          docker build -t ${{ steps.meta.outputs.image }}:latest -t ${{ steps.meta.outputs.image }}:${{ github.sha }} .
+          docker push ${{ steps.meta.outputs.image }}:latest
+          docker push ${{ steps.meta.outputs.image }}:${{ github.sha }}
 
       - name: Trigger deployment on Render
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
-        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set; skipping Render deploy hook."
+          fi
 
       - name: Verify live deployment health check
-        if: ${{ vars.APP_HEALTH_URL != '' }}
+        env:
+          APP_HEALTH_URL: ${{ vars.APP_HEALTH_URL }}
         run: |
+          if [ -z "$APP_HEALTH_URL" ]; then
+            echo "APP_HEALTH_URL variable is not set; skipping live health check."
+            exit 0
+          fi
           for i in $(seq 1 12); do
-            if curl -fsS "${{ vars.APP_HEALTH_URL }}"; then
+            if curl -fsS "$APP_HEALTH_URL"; then
               echo "Health check passed!"
               exit 0
             fi
