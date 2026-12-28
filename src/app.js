@@ -63,3 +63,5 @@ export function createRequestHandler({
 export function createApp(options = {}) {
   return http.createServer(createRequestHandler(options));
 }
+
+export default createRequestHandler();
