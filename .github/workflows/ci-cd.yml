@@ -66,14 +66,14 @@ jobs:
           docker push ${{ steps.meta.outputs.image }}:latest
           docker push ${{ steps.meta.outputs.image }}:${{ github.sha }}
 
-      - name: Trigger deployment on Render
+      - name: Trigger deployment on Vercel
         env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
-          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
-            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          if [ -n "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL"
           else
-            echo "RENDER_DEPLOY_HOOK_URL secret is not set; skipping Render deploy hook."
+            echo "VERCEL_DEPLOY_HOOK_URL secret is not set; skipping Vercel deploy hook."
           fi
 
       - name: Verify live deployment health check

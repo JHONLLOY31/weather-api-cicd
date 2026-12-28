@@ -11,13 +11,13 @@ function sendJson(res, statusCode, body) {
 }
 
 /**
- * Creates the HTTP server for the Weather API.
+ * Creates the HTTP request handler for the Weather API.
  */
-export function createApp({
+export function createRequestHandler({
   weatherApiBaseUrl = 'https://api.open-meteo.com/v1',
   fetchImpl = fetch,
 } = {}) {
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
     if (req.method === 'GET' && url.pathname === '/health') {
@@ -48,5 +48,12 @@ export function createApp({
     }
 
     return sendJson(res, 404, { error: 'Route not found' });
-  });
+  };
+}
+
+/**
+ * Creates the HTTP server for the Weather API.
+ */
+export function createApp(options = {}) {
+  return http.createServer(createRequestHandler(options));
 }

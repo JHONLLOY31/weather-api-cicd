@@ -7,7 +7,7 @@ A lightweight Node.js REST API that fetches and normalizes current weather data 
 - **Runtime:** Node.js 24 (zero external dependencies, built-in `node:http` and `node:test`)
 - **CI/CD Platform:** GitHub Actions (`.github/workflows/ci-cd.yml`)
 - **Artifact / Container Registry:** Docker + GitHub Container Registry (`ghcr.io`)
-- **Deployment Target:** Render (via Deploy Hook) or any Docker-compatible host (Heroku, AWS, DigitalOcean)
+- **Deployment Target:** Vercel (serverless Node.js via `vercel.json` and `api/index.js`, triggered via Vercel Deploy Hook)
 
 ## API Endpoints
 
@@ -40,7 +40,7 @@ The pipeline in `.github/workflows/ci-cd.yml` runs automatically on pushes to `m
 2. **Build:** Checks out the code, sets up Node.js 24, and runs `npm run build` to produce `dist/`.
 3. **Test (Fail-Fast Gate):** Runs `npm test` (all unit and integration tests). If any test fails, the pipeline stops immediately and deployment is blocked.
 4. **Artifact:** Builds a Docker image (`weather-api:<sha>`) and uploads `dist/` as a workflow artifact.
-5. **Deploy (CD — `main` branch only):** Once `ci` passes on `main`, the `cd` job logs into `ghcr.io`, pushes the tagged Docker image, and triggers the deployment hook (`RENDER_DEPLOY_HOOK_URL`).
+5. **Deploy (CD — `main` branch only):** Once `ci` passes on `main`, the `cd` job logs into `ghcr.io`, pushes the tagged Docker image, and triggers the Vercel deployment hook (`VERCEL_DEPLOY_HOOK_URL`).
 6. **Health Check Verification:** Polls `APP_HEALTH_URL` (`/health`) to confirm the live API is reachable and returning `200 OK`.
 
 ## How to Manually Trigger the Pipeline
@@ -51,5 +51,5 @@ The pipeline in `.github/workflows/ci-cd.yml` runs automatically on pushes to `m
 4. Click **Run workflow**, choose the `main` branch, and click **Run workflow**.
 
 ### Required GitHub Repository Settings (for CD)
-- **Secret:** `RENDER_DEPLOY_HOOK_URL` — Deploy hook URL from Render (optional if deploying only to GHCR).
-- **Variable:** `APP_HEALTH_URL` — Public `/health` URL of your deployed service (e.g., `https://your-app.onrender.com/health`).
+- **Secret:** `VERCEL_DEPLOY_HOOK_URL` — Deploy hook URL from Vercel (**Project Settings → Git → Deploy Hooks**).
+- **Variable:** `APP_HEALTH_URL` — Public `/health` URL of your deployed Vercel service (e.g., `https://your-app.vercel.app/health`).
