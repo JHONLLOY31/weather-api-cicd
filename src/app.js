@@ -31,6 +31,7 @@ export function createRequestHandler({
       return sendJson(res, 200, {
         status: 'ok',
         service: 'weather-api',
+        version: '1.0.1',
         uptime_seconds: Math.round(process.uptime()),
         timestamp: new Date().toISOString(),
       });
