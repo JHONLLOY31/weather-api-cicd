@@ -17,8 +17,9 @@ export function createRequestHandler({
 } = {}) {
   return async (req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    const pathname = url.searchParams.get('__path') ?? url.pathname;
 
-    if (req.method === 'GET' && url.pathname === '/') {
+    if (req.method === 'GET' && pathname === '/') {
       return sendJson(res, 200, {
         service: 'weather-api',
         status: 'ok',
@@ -26,7 +27,7 @@ export function createRequestHandler({
       });
     }
 
-    if (req.method === 'GET' && url.pathname === '/health') {
+    if (req.method === 'GET' && pathname === '/health') {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'weather-api',
@@ -35,7 +36,7 @@ export function createRequestHandler({
       });
     }
 
-    if (req.method === 'GET' && url.pathname === '/api/weather') {
+    if (req.method === 'GET' && pathname === '/api/weather') {
       const lat = url.searchParams.get('lat') ?? '14.5995';
       const lon = url.searchParams.get('lon') ?? '120.9842';
 
