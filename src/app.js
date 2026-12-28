@@ -3,10 +3,8 @@ import { getCurrentWeather } from './services/weatherService.js';
 
 function sendJson(res, statusCode, body) {
   const json = JSON.stringify(body);
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json',
-    'Content-Length': Buffer.byteLength(json),
-  });
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json');
   res.end(json);
 }
 
@@ -19,6 +17,14 @@ export function createRequestHandler({
 } = {}) {
   return async (req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+
+    if (req.method === 'GET' && url.pathname === '/') {
+      return sendJson(res, 200, {
+        service: 'weather-api',
+        status: 'ok',
+        endpoints: ['/health', '/api/weather?lat=14.5995&lon=120.9842'],
+      });
+    }
 
     if (req.method === 'GET' && url.pathname === '/health') {
       return sendJson(res, 200, {
